@@ -1,0 +1,10 @@
+.next
+coverage
+data
+node_modules
+vitest.config.timestamp-*
+*.log
+*.sqlite
+*.db
+*.db-journal
+.DS_Store
