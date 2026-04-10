@@ -1,0 +1,26 @@
+services:
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: wallet-matcher-dashboard
+    environment:
+      DATABASE_URL: /app/data/wallet-matcher.db
+      MATCHER_BASE_URL: ${MATCHER_BASE_URL:-http://host.docker.internal:8010}
+      WINDOW_SOURCE_BASE_URL: ${WINDOW_SOURCE_BASE_URL:-http://host.docker.internal:3000}
+      WINDOW_SOURCE_API_KEY: ${WINDOW_SOURCE_API_KEY:-local-dev-key}
+      MATCHER_V2_SEED_KEYS: ${MATCHER_V2_SEED_KEYS:-example-seed-1}
+      MATCHER_V2_JSON_APPEND_MAX: ${MATCHER_V2_JSON_APPEND_MAX:-1000000}
+      MATCHER_V2_MATCH_PAGE_SIZE: ${MATCHER_V2_MATCH_PAGE_SIZE:-1000}
+      MATCHER_V2_PACKER_PYTHON: ${MATCHER_V2_PACKER_PYTHON:-python3}
+      PORT: 3000
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    restart: unless-stopped
+    volumes:
+      - wallet_matcher_data:/app/data
+
+volumes:
+  wallet_matcher_data:

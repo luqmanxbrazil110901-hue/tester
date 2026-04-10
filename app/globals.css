@@ -147,6 +147,14 @@ select {
   margin-bottom: 22px;
 }
 
+.panel-heading-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: flex-end;
+}
+
 .panel-heading h2 {
   margin: 8px 0 0;
   font-family: var(--font-display), sans-serif;
@@ -428,6 +436,40 @@ select.text-input {
   margin-top: 14px;
 }
 
+.report-panel {
+  margin-top: 22px;
+}
+
+.report-sections {
+  display: grid;
+  gap: 18px;
+}
+
+.report-section {
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 16px;
+}
+
+.report-section-title {
+  align-items: center;
+  display: inline-flex;
+  gap: 10px;
+  color: var(--text-soft);
+  font-family: var(--font-display), sans-serif;
+  margin-bottom: 14px;
+}
+
+.report-table {
+  min-width: 560px;
+}
+
+.report-key-cell {
+  color: var(--text-soft);
+  white-space: nowrap;
+}
+
 .cycle-table {
   width: 100%;
   border-collapse: collapse;
@@ -543,6 +585,13 @@ select.text-input {
 
 .run-detail {
   margin-top: 18px;
+}
+
+.inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
 }
 
 .detail-summary-grid {

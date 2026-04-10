@@ -35,6 +35,6 @@
 
   Examples:
 
-  curl -H 'x-api-key: local-dev-key' 'http://100.100.0.123:3000/v1/windows/latest?mode=unique'
-  curl -H 'x-api-key: local-dev-key' 'http://100.100.0.123:3000/v1/windows/latest?mode=over-10k'
-  curl -H 'x-api-key: local-dev-key' 'http://100.100.0.123:3000/v1/indexer/status'
+  curl -H 'x-api-key: local-dev-key' 'http://localhost:3000/v1/windows/latest?mode=unique'
+  curl -H 'x-api-key: local-dev-key' 'http://localhost:3000/v1/windows/latest?mode=over-10k'
+  curl -H 'x-api-key: local-dev-key' 'http://localhost:3000/v1/indexer/status'

@@ -1,6 +1,6 @@
 const DEFAULT_DATABASE_URL = "./data/wallet-matcher.db";
 const DEFAULT_MATCHER_URL = "http://localhost:8000";
-const DEFAULT_WINDOW_SOURCE_URL = "http://100.100.0.123:3000";
+const DEFAULT_WINDOW_SOURCE_URL = "http://localhost:3000";
 const DEFAULT_WINDOW_SOURCE_KEY = "local-dev-key";
 const DEFAULT_MATCHER_V2_JSON_APPEND_MAX = 10_000;
 const DEFAULT_MATCHER_V2_SEED_KEYS = ["example-seed-1"];

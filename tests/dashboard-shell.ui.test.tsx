@@ -37,7 +37,7 @@ describe("DashboardShell", () => {
     );
 
     expect(screen.getByText("Wallet Matcher Analytics")).toBeInTheDocument();
-    expect(screen.getByText("Overall match rate")).toBeInTheDocument();
+    expect(screen.getAllByText("Overall match rate").length).toBeGreaterThan(0);
     expect(screen.getAllByText("30%").length).toBeGreaterThan(0);
 
     const nextSnapshot = createSnapshot({
@@ -148,5 +148,34 @@ describe("DashboardShell", () => {
         expect.objectContaining({ method: "POST" }),
       );
     });
+  });
+
+  it("generates overall and session reports from the dashboard", async () => {
+    render(
+      <DashboardShell
+        initialLocale="en"
+        initialSnapshot={createSnapshot({
+          activeRun: createRunDetail({
+            id: "active-run",
+            matchCount: 0,
+            status: "active",
+          }),
+          runs: [],
+        })}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Generate overall report/i }),
+    );
+
+    expect(screen.getByText("Overall matching report")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Copy report/i })).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Generate session report/i }),
+    );
+
+    expect(screen.getByText("Session report")).toBeInTheDocument();
   });
 });

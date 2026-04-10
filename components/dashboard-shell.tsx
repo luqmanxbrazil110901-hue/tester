@@ -7,6 +7,7 @@ import {
   Clock3,
   Cpu,
   Database,
+  FileText,
   HardDrive,
   Play,
   ShieldCheck,
@@ -21,6 +22,7 @@ import {
 } from "react";
 
 import type { ApiErrorCode } from "@/lib/api-errors";
+import { GeneratedReportPanel } from "@/components/generated-report-panel";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { RunCharts } from "@/components/run-charts";
 import { RunCycleTable } from "@/components/run-cycle-table";
@@ -31,6 +33,12 @@ import {
   getErrorLabel,
   getRunStatusLabel,
 } from "@/lib/i18n";
+import {
+  buildOverallReport,
+  buildRunReport,
+  getReportLabels,
+  type GeneratedReport,
+} from "@/lib/reporting";
 import type {
   DashboardSnapshot,
   LocaleCode,
@@ -107,6 +115,13 @@ export function DashboardShell({
   const [resolvedMatches, setResolvedMatches] = useState<
     Record<string, Record<string, ResolvedMatchState>>
   >({});
+  const [generatedReport, setGeneratedReport] = useState<GeneratedReport | null>(
+    null,
+  );
+  const [reportBusyTarget, setReportBusyTarget] = useState<string | null>(null);
+  const [reportCopyState, setReportCopyState] = useState<"copied" | "idle">(
+    "idle",
+  );
   const [streamState, setStreamState] = useState<StreamState>("live");
   const [submitting, setSubmitting] = useState<"start" | "stop" | null>(null);
   const [suffixLen, setSuffixLen] = useState(
@@ -119,6 +134,7 @@ export function DashboardShell({
   );
 
   const dictionary = getDictionary(locale);
+  const reportLabels = getReportLabels(locale);
   const displayedRuns = useDeferredValue(snapshot.runs);
   const activeRun = snapshot.activeRun;
   const chosenDurationMinutes =
@@ -182,6 +198,10 @@ export function DashboardShell({
     document.documentElement.lang = locale;
     document.cookie = `${LOCALE_COOKIE_NAME}=${locale}; path=/; max-age=31536000; samesite=lax`;
   }, [locale]);
+
+  useEffect(() => {
+    setReportCopyState("idle");
+  }, [generatedReport?.id]);
 
   useEffect(() => {
     const source = new EventSource("/api/stream");
@@ -415,6 +435,93 @@ export function DashboardShell({
         },
       }));
     }
+  }
+
+  async function handleGenerateOverallReport() {
+    setReportBusyTarget("overall");
+    setReportCopyState("idle");
+
+    try {
+      setGeneratedReport(
+        buildOverallReport({
+          dictionary,
+          locale,
+          snapshot,
+        }),
+      );
+    } finally {
+      setReportBusyTarget(null);
+    }
+  }
+
+  async function handleGenerateRunReport(runId: string) {
+    setReportBusyTarget(runId);
+    setReportCopyState("idle");
+
+    try {
+      const detail = runDetails[runId] ?? (await loadRunDetail(runId));
+
+      if (!detail) {
+        throw new Error(getErrorLabel(locale, "RUN_NOT_FOUND"));
+      }
+
+      setGeneratedReport(
+        buildRunReport({
+          dictionary,
+          locale,
+          run: detail,
+          systemStatus: snapshot.systemStatus,
+        }),
+      );
+    } catch (error) {
+      setNotice({
+        message:
+          error instanceof Error
+            ? error.message
+            : getErrorLabel(locale, "INTERNAL_ERROR"),
+        tone: "error",
+      });
+    } finally {
+      setReportBusyTarget(null);
+    }
+  }
+
+  async function handleCopyGeneratedReport() {
+    if (!generatedReport) {
+      return;
+    }
+
+    try {
+      await copyToClipboard(generatedReport.markdown);
+      setReportCopyState("copied");
+    } catch {
+      setNotice({
+        message: getErrorLabel(locale, "INTERNAL_ERROR"),
+        tone: "error",
+      });
+    }
+  }
+
+  function handleDownloadGeneratedReport() {
+    if (!generatedReport) {
+      return;
+    }
+
+    const fileName = `${generatedReport.kind}-${generatedReport.id
+      .replace(/[^a-z0-9-]+/gi, "-")
+      .toLowerCase()}.md`;
+    const blob = new Blob([generatedReport.markdown], {
+      type: "text/markdown;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+
+    anchor.href = url;
+    anchor.download = fileName;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
   }
 
   async function toggleRun(run: RunSummary) {
@@ -701,66 +808,96 @@ export function DashboardShell({
         />
       </section>
 
-      <section className="kpi-grid fade-up">
-        <MetricCard
-          label={dictionary.totalRuns}
-          value={formatInteger(locale, snapshot.overallMetrics.totalRuns, dictionary)}
-        />
-        <MetricCard
-          label={dictionary.overallMatchRate}
-          value={formatPercent(locale, snapshot.overallMetrics.overallMatchRate)}
-        />
-        <MetricCard
-          label={dictionary.matchedTargets}
-          value={formatInteger(
-            locale,
-            snapshot.overallMetrics.totalMatchedTargets,
-            dictionary,
-          )}
-        />
-        <MetricCard
-          label={dictionary.appendedTargets}
-          value={formatInteger(
-            locale,
-            snapshot.overallMetrics.totalAppendedTargets,
-            dictionary,
-          )}
-        />
-        <MetricCard
-          label={dictionary.targetsProcessed}
-          value={formatCompact(
-            locale,
-            snapshot.overallMetrics.totalAttemptedWallets,
-          )}
-        />
-        <MetricCard
-          label={dictionary.latestGpuUtil}
-          value={`${formatNumber(
-            locale,
-            snapshot.overallMetrics.latestGpuUtil,
-            1,
-            dictionary,
-          )}%`}
-        />
-        <MetricCard
-          label={dictionary.latestCpuUtil}
-          value={`${formatNumber(
-            locale,
-            snapshot.overallMetrics.latestCpuUtil,
-            1,
-            dictionary,
-          )}%`}
-        />
-        <MetricCard
-          label={dictionary.hostMemory}
-          value={`${formatNumber(
-            locale,
-            snapshot.overallMetrics.latestHostMemoryPercent,
-            1,
-            dictionary,
-          )}%`}
-        />
+      <section className="panel fade-up">
+        <div className="panel-heading">
+          <div>
+            <div className="panel-kicker">{reportLabels.overallAnalytics}</div>
+            <h2>{dictionary.overallMatchRate}</h2>
+          </div>
+          <button
+            className="secondary-button small-button"
+            disabled={reportBusyTarget === "overall"}
+            onClick={() => void handleGenerateOverallReport()}
+            type="button"
+          >
+            <FileText size={16} />
+            {reportBusyTarget === "overall"
+              ? reportLabels.generating
+              : reportLabels.generateOverallReport}
+          </button>
+        </div>
+
+        <div className="kpi-grid">
+          <MetricCard
+            label={dictionary.totalRuns}
+            value={formatInteger(locale, snapshot.overallMetrics.totalRuns, dictionary)}
+          />
+          <MetricCard
+            label={dictionary.overallMatchRate}
+            value={formatPercent(locale, snapshot.overallMetrics.overallMatchRate)}
+          />
+          <MetricCard
+            label={dictionary.matchedTargets}
+            value={formatInteger(
+              locale,
+              snapshot.overallMetrics.totalMatchedTargets,
+              dictionary,
+            )}
+          />
+          <MetricCard
+            label={dictionary.appendedTargets}
+            value={formatInteger(
+              locale,
+              snapshot.overallMetrics.totalAppendedTargets,
+              dictionary,
+            )}
+          />
+          <MetricCard
+            label={dictionary.targetsProcessed}
+            value={formatCompact(
+              locale,
+              snapshot.overallMetrics.totalAttemptedWallets,
+            )}
+          />
+          <MetricCard
+            label={dictionary.latestGpuUtil}
+            value={`${formatNumber(
+              locale,
+              snapshot.overallMetrics.latestGpuUtil,
+              1,
+              dictionary,
+            )}%`}
+          />
+          <MetricCard
+            label={dictionary.latestCpuUtil}
+            value={`${formatNumber(
+              locale,
+              snapshot.overallMetrics.latestCpuUtil,
+              1,
+              dictionary,
+            )}%`}
+          />
+          <MetricCard
+            label={dictionary.hostMemory}
+            value={`${formatNumber(
+              locale,
+              snapshot.overallMetrics.latestHostMemoryPercent,
+              1,
+              dictionary,
+            )}%`}
+          />
+        </div>
       </section>
+
+      {generatedReport ? (
+        <GeneratedReportPanel
+          copyState={reportCopyState}
+          locale={locale}
+          onCopy={() => void handleCopyGeneratedReport()}
+          onDownload={handleDownloadGeneratedReport}
+          report={generatedReport}
+        />
+      ) : null}
 
       <section className="panel active-run-panel fade-up">
         <div className="panel-heading">
@@ -773,11 +910,24 @@ export function DashboardShell({
             </h2>
           </div>
           {activeRun ? (
-            <StatusPill
-              icon={<Clock3 size={16} />}
-              label={getRunStatusLabel(locale, activeRun.status)}
-              tone={activeRun.status === "active" ? "good" : "warn"}
-            />
+            <div className="panel-heading-actions">
+              <button
+                className="secondary-button small-button"
+                disabled={reportBusyTarget === activeRun.id}
+                onClick={() => void handleGenerateRunReport(activeRun.id)}
+                type="button"
+              >
+                <FileText size={16} />
+                {reportBusyTarget === activeRun.id
+                  ? reportLabels.generating
+                  : reportLabels.generateSessionReport}
+              </button>
+              <StatusPill
+                icon={<Clock3 size={16} />}
+                label={getRunStatusLabel(locale, activeRun.status)}
+                tone={activeRun.status === "active" ? "good" : "warn"}
+              />
+            </div>
           ) : null}
         </div>
 
@@ -977,6 +1127,20 @@ export function DashboardShell({
                     />
                   </div>
 
+                  <div className="inline-actions">
+                    <button
+                      className="secondary-button small-button"
+                      disabled={reportBusyTarget === run.id}
+                      onClick={() => void handleGenerateRunReport(run.id)}
+                      type="button"
+                    >
+                      <FileText size={16} />
+                      {reportBusyTarget === run.id
+                        ? reportLabels.generating
+                        : reportLabels.generateSessionReport}
+                    </button>
+                  </div>
+
                   {expandedRunId === run.id ? (
                     detail ? (
                       <div className="run-detail">
@@ -1163,6 +1327,27 @@ function dedupeMatches(matches: RunMatch[]) {
 
 async function safeJson<T>(response: Response) {
   return (await response.json().catch(() => null)) as T | null;
+}
+
+async function copyToClipboard(value: string) {
+  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(value);
+    return;
+  }
+
+  if (typeof document === "undefined") {
+    throw new Error("clipboard_unavailable");
+  }
+
+  const textarea = document.createElement("textarea");
+  textarea.value = value;
+  textarea.setAttribute("readonly", "true");
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  document.body.appendChild(textarea);
+  textarea.select();
+  document.execCommand("copy");
+  textarea.remove();
 }
 
 function getPayloadMessage(payload: ApiPayload | null, locale: LocaleCode) {
